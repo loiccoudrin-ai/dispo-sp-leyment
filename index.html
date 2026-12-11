@@ -31,9 +31,15 @@ const query=async(q)=>{const {data,error}=await q;if(error)throw error;return da
 async function allRows(build){const out=[];for(let i=0;;i+=500){const page=await query(build().range(i,i+499));out.push(...page);if(page.length<500)return out;}}
 
 async function init(){
-const isRecovery =
+
+const linkType =
   new URLSearchParams(location.hash.slice(1))
-    .get('type') === 'recovery';
+    .get('type');
+
+const isRecovery =
+  linkType === 'recovery' ||
+  linkType === 'invite';
+
 
 db=createClient(cfg.url,cfg.key);
 
@@ -1891,6 +1897,56 @@ async function admin(){
     <div class="card">
 
       <h2>Administration</h2>
+      
+<details class="item" style="margin:15px 0">
+
+  <summary style="cursor:pointer;font-weight:bold;color:#166653">
+    ➕ Ajouter un sapeur-pompier
+  </summary>
+
+  <form id="inviteFirefighter" style="margin-top:15px">
+
+    <label>Prénom *</label>
+    <input id="inviteFirstName"
+      type="text"
+      maxlength="80"
+      required>
+
+    <label>Nom *</label>
+    <input id="inviteLastName"
+      type="text"
+      maxlength="80"
+      required>
+
+    <label>Adresse e-mail *</label>
+    <input id="inviteEmail"
+      type="email"
+      maxlength="254"
+      required>
+
+    <label>Téléphone</label>
+    <input id="invitePhone"
+      type="tel"
+      maxlength="30">
+
+    <p class="muted">
+      Le pompier recevra une invitation personnelle
+      pour configurer son accès.
+      Son profil devra ensuite être activé.
+    </p>
+
+    <button
+      type="submit"
+      class="primary"
+      id="inviteSubmit"
+      style="width:100%">
+      Créer le compte et envoyer l'invitation
+    </button>
+
+  </form>
+
+</details>
+
 
       <div style="
         display:grid;
@@ -2118,6 +2174,84 @@ async function admin(){
       `).join('')}
 
     </div>`;
+
+  $('#inviteFirefighter').onsubmit = async (e) => {
+
+    e.preventDefault();
+
+    const button = $('#inviteSubmit');
+
+    const payload = {
+      first_name: $('#inviteFirstName').value.trim(),
+      last_name: $('#inviteLastName').value.trim(),
+      email: $('#inviteEmail').value.trim(),
+      phone: $('#invitePhone').value.trim()
+    };
+
+    if (!confirm(
+      'Envoyer une invitation à ' + payload.email + ' ?'
+    )) return;
+
+    button.disabled = true;
+    button.textContent = 'Envoi en cours...';
+
+    try {
+
+      const { data: sessionData, error: sessionError } =
+        await db.auth.getSession();
+
+      if (sessionError || !sessionData.session) {
+        throw new Error('Session expirée. Reconnectez-vous.');
+      }
+
+      const { data, error } = await db.functions.invoke(
+        'create-firefighter',
+        {
+          body: payload,
+          headers: {
+            Authorization:
+              'Bearer ' + sessionData.session.access_token
+          }
+        }
+      );
+
+      if (error) {
+
+        let message = error.message;
+
+        try {
+          const result = await error.context.json();
+          message = result.error || message;
+        } catch {}
+
+        throw new Error(message);
+      }
+
+      if (!data?.success) {
+        throw new Error(
+          data?.error || 'Invitation impossible'
+        );
+      }
+
+      e.target.reset();
+
+      toast('Invitation envoyée avec succès');
+
+      await render();
+
+    } catch (error) {
+
+      toast(error.message || 'Erreur lors de l’envoi');
+
+    } finally {
+
+      button.disabled = false;
+      button.textContent =
+        'Créer le compte et envoyer l’invitation';
+
+    }
+  };
+
 
   $('#generate').onclick=()=>{
 
