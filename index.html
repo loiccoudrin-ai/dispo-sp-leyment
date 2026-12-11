@@ -8,7 +8,14 @@
 import {createClient} from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 const app=document.getElementById("app");
 const $=s=>document.querySelector(s), escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const conf=window.localStorage.getItem('leyment-config');let cfg=conf?JSON.parse(conf):null,db=null,me=null,profiles=[],tab='planning',weekOffset=0,seenNotice=null;
+
+const cfg = {
+  url: 'https://edybjyxpdoclwuugllgj.supabase.co',
+  key: 'sb_publishable_J_hzPjkwaC0ZIGQh6nr1eA_2PXuJSa8'
+};
+
+let db=null,me=null,profiles=[],tab='planning',weekOffset=0,seenNotice=null;
+
 const toast=s=>{const m=$('#message');m.textContent=s;m.style.display='block';
 
 clearTimeout(window.toastTimer);
@@ -23,7 +30,7 @@ const run=async(fn)=>{try{await fn();await render()}catch(e){toast(e.message||'E
 const query=async(q)=>{const {data,error}=await q;if(error)throw error;return data};
 async function allRows(build){const out=[];for(let i=0;;i+=500){const page=await query(build().range(i,i+499));out.push(...page);if(page.length<500)return out;}}
 function configView(){app.innerHTML=`<div class="card"><h2>Connexion au serveur</h2><p>Renseigner les informations publiques de votre projet Supabase. La clé « service_role » ne doit jamais être saisie ici.</p><label>URL Supabase</label><input id="url" placeholder="https://xxxx.supabase.co" value="${escape(cfg?.url||'')}"><label>Clé publique anon / publishable</label><input id="key" placeholder="sb_publishable_..." value="${escape(cfg?.key||'')}"><p><button class="primary" id="save">Enregistrer</button></p><p class="muted">Le schéma SQL et les étapes de déploiement sont dans le fichier README.</p></div>`;$('#save').onclick=()=>{const url=$('#url').value.trim(),key=$('#key').value.trim();if(!/^https:\/\//.test(url)||!key)return toast('URL HTTPS et clé publique requises');localStorage.setItem('leyment-config',JSON.stringify({url,key}));location.reload()}}
-async function init(){if(!cfg){configView();return}
+async function init(){
 const isRecovery =
   new URLSearchParams(location.hash.slice(1))
     .get('type') === 'recovery';
@@ -2168,5 +2175,21 @@ async function admin(){
       });
     });
 }
-init().catch(e=>{app.innerHTML=`<div class="card error">Erreur de connexion : ${escape(e.message)}<p><button id="reset">Reconfigurer</button></p></div>`;$('#reset').onclick=()=>{localStorage.removeItem('leyment-config');location.reload()}});
-</script></body></html>
+
+init().catch(e => {
+  console.error(e);
+
+  app.innerHTML = `
+    <div class="card error">
+      <h2>Connexion impossible</h2>
+      <p>Vérifiez votre connexion Internet,
+      puis réessayez.</p>
+      <button class="primary" id="retry">
+        Réessayer
+      </button>
+    </div>
+  `;
+
+  $('#retry').onclick = () => location.reload();
+});
+
