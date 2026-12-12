@@ -2167,7 +2167,7 @@ async function admin(){
     <p class="muted">
       Le pompier recevra une invitation personnelle
       pour configurer son accès.
-      Son profil devra ensuite être activé.
+     Son profil sera automatiquement activé.
     </p>
 
     <button
@@ -2398,9 +2398,16 @@ async function admin(){
               Admin
             </label>
 
-            <button data-save="${p.id}">
-              Enregistrer
-            </button>
+           <button data-save="${p.id}">
+  Enregistrer
+</button>
+
+${!p.active && !p.is_admin && p.id!==me.id
+  ? `<button class="red"
+       data-delete-firefighter="${p.id}">
+       🗑 Supprimer le compte
+     </button>`
+  : ''}
 
           </div>
 
@@ -2504,6 +2511,88 @@ async function admin(){
 
     });
   };
+
+  document.querySelectorAll('[data-delete-firefighter]')
+    .forEach(b=>b.onclick=async()=>{
+
+      const id=b.dataset.deleteFirefighter;
+
+      const p=profiles.find(x=>x.id===id);
+
+      if(!p || p.active || p.is_admin ||
+         id===me.id || !me.is_admin)return;
+
+      if(!confirm(
+        'Supprimer définitivement le compte de '+
+        p.first_name+' '+p.last_name+' ?\n\n'+
+        'Cette action est irréversible.\n'+
+        'Un compte avec un historique opérationnel '+
+        'ne pourra pas être supprimé.'
+      ))return;
+
+      b.disabled=true;
+      b.textContent='Suppression en cours...';
+
+      try{
+
+        const {data:sessionData,error:sessionError}=
+          await db.auth.getSession();
+
+        if(sessionError || !sessionData.session){
+          throw Error(
+            'Session expirée. Reconnectez-vous.'
+          );
+        }
+
+        const {data,error}=
+          await db.functions.invoke(
+            'delete-firefighter',
+            {
+              body:{user_id:id},
+              headers:{
+                Authorization:
+                  'Bearer '+
+                  sessionData.session.access_token
+              }
+            }
+          );
+
+        if(error){
+
+          let message=error.message;
+
+          try{
+            const result=await error.context.json();
+            message=result.error||message;
+          }catch{}
+
+          throw Error(message);
+
+        }
+
+        if(!data?.success){
+          throw Error(
+            data?.error||'Suppression impossible'
+          );
+        }
+
+        toast('Compte définitivement supprimé');
+
+        await render();
+
+      }catch(e){
+
+        toast(e.message||'Erreur de suppression');
+
+      }finally{
+
+        b.disabled=false;
+        b.textContent='🗑 Supprimer le compte';
+
+      }
+
+    });
+
 
   document.querySelectorAll('[data-save]')
     .forEach(b=>{
