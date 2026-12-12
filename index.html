@@ -1578,9 +1578,14 @@ ${documentsError
                 Modifier
               </button>
               <button class="red"
-                data-cancel-event="${d.id}">
-                ${d.cancelled_at?'Rétablir':'Annuler'}
-              </button>
+  data-cancel-event="${d.id}">
+  ${d.cancelled_at?'Rétablir':'Annuler'}
+</button>
+
+<button class="red"
+  data-delete-event="${d.id}">
+  🗑 Supprimer
+</button>
             </p>`:''}
 
         </div>
@@ -1882,6 +1887,90 @@ $('#addDrill').onclick=()=>run(async()=>{
         behavior:'smooth'
       });
     });
+
+  document.querySelectorAll('[data-delete-event]')
+    .forEach(b=>b.onclick=async()=>{
+
+      const d=rows.find(
+        x=>x.id===b.dataset.deleteEvent
+      );
+
+      if(!d || !me.is_admin)return;
+
+      if(!confirm(
+        'Supprimer définitivement : '+d.title+
+        ' ?\n\nLes réponses des participants et les PDF '+
+        'seront également supprimés.\n\n'+
+        'Cette action est irréversible.'
+      ))return;
+
+      b.disabled=true;
+
+      try{
+
+        const files=await allRows(()=>
+          db.from('event_documents')
+            .select('*')
+            .eq('drill_id',d.id)
+            .order('id')
+        );
+
+        for(const f of files){
+
+          await query(
+            db.storage.from('event-documents')
+              .remove([f.storage_path])
+          );
+
+          const removed=await query(
+            db.from('event_documents')
+              .delete()
+              .eq('id',f.id)
+              .select('id')
+          );
+
+          if(removed.length!==1){
+            throw Error(
+              'Suppression du document non confirmée'
+            );
+          }
+
+        }
+
+        const deleted=await query(
+          db.from('drills')
+            .delete()
+            .eq('id',d.id)
+            .select('id')
+        );
+
+        if(deleted.length!==1){
+          throw Error(
+            'Suppression de l’événement non confirmée'
+          );
+        }
+
+        toast('Événement définitivement supprimé');
+
+        await render();
+
+      }catch(e){
+
+        toast(
+          'Suppression interrompue : '+
+          (e.message||'Erreur inconnue')
+        );
+
+        console.error(e);
+
+      }finally{
+
+        b.disabled=false;
+
+      }
+
+    });
+
 
   document.querySelectorAll('[data-cancel-event]')
     .forEach(b=>b.onclick=()=>{
