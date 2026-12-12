@@ -78,6 +78,68 @@ setInterval(async()=>{
 },45000);
 
 }
+
+function addPasswordToggles(){
+
+  document.querySelectorAll('input[type="password"]')
+    .forEach(input=>{
+
+      if(input.dataset.toggleAdded) return;
+      input.dataset.toggleAdded='true';
+
+      const wrapper=document.createElement('div');
+      wrapper.style.position='relative';
+
+      input.parentNode.insertBefore(wrapper,input);
+      wrapper.appendChild(input);
+
+      input.style.paddingRight='50px';
+
+      const button=document.createElement('button');
+
+      button.type='button';
+      button.textContent='👁';
+      button.setAttribute('aria-label','Afficher le mot de passe');
+      button.setAttribute('aria-pressed','false');
+
+      button.style.cssText=
+        'position:absolute;right:4px;top:50%;'+
+        'transform:translateY(-50%);'+
+        'background:transparent;border:0;'+
+        'padding:8px;cursor:pointer;';
+
+      button.onclick=()=>{
+
+        const visible=input.type==='password';
+
+        input.type=visible?'text':'password';
+        button.textContent=visible?'🙈':'👁';
+
+        button.setAttribute('aria-label',
+          visible
+            ?'Masquer le mot de passe'
+            :'Afficher le mot de passe');
+
+        button.setAttribute('aria-pressed',
+          String(visible));
+
+      };
+
+      wrapper.appendChild(button);
+
+    });
+
+}
+
+const passwordObserver=new MutationObserver(
+  addPasswordToggles
+);
+
+passwordObserver.observe(app,{
+  childList:true,
+  subtree:true
+});
+
 function authView(){app.innerHTML=`<div class="card"><h2>Connexion</h2><label>Adresse e-mail</label><input id="email" type="email" autocomplete="username"><label>Mot de passe</label><input id="password" type="password" autocomplete="current-password"><div class="row" style="margin-top:12px"><button class="primary" id="login">Connexion</button><button id="forgot">Mot de passe oublié ?</button></div><p class="muted">Pour obtenir un compte, contactez un administrateur.</p></div>`;$('#login').onclick=async()=>{try{await query(db.auth.signInWithPassword({email:$('#email').value.trim(),password:$('#password').value}));location.reload()}catch(e){toast(e.message||'Connexion impossible')}};
 $('#forgot').onclick=async()=>{
   const email=$('#email').value.trim();
